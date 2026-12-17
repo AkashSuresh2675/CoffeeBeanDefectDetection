@@ -1,0 +1,19 @@
+epoch,train_loss,train_acc,lr,duration_sec,checkpoint_path
+1,1.505731,0.509950,0.00029918,135.06,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+2,0.815116,0.733831,0.00029672,137.53,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+3,0.634844,0.776119,0.00029266,127.82,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+4,0.461083,0.845771,0.00028703,126.91,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+5,0.486104,0.845771,0.00027990,132.46,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_latest.pth
+6,0.298850,0.900498,0.00027135,129.56,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+7,0.327489,0.902985,0.00026147,143.66,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_latest.pth
+8,0.267040,0.895522,0.00025037,133.58,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+9,0.245101,0.920398,0.00023817,133.70,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+10,0.227277,0.935323,0.00022500,131.57,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+11,0.186913,0.945274,0.00021101,131.84,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+12,0.123063,0.965174,0.00019635,141.51,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+13,0.141300,0.965174,0.00018119,125.74,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_latest.pth
+14,0.104079,0.972637,0.00016568,128.88,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+15,0.104232,0.972637,0.00015000,123.00,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_latest.pth
+16,0.118837,0.962687,0.00013432,126.62,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_latest.pth
+17,0.084513,0.980100,0.00011881,124.76,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth
+18,0.067658,0.980100,0.00010365,133.50,C:\Users\SURESH BABU\OneDrive\Desktop\CoffeebeanDefect\research_phase3\checkpoints\effnet_best.pth

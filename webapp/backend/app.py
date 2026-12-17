@@ -24,6 +24,13 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from hybrid_model.hybrid_predict import HybridCoffeePredictor
+from hybrid_model.hybrid_predict import DEFAULT_CLASSES
+
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from gradcam import EfficientNetGradCAM
+from corrections_store import CorrectionStore
 
 # Configurable Model Paths
 # Primary YOLO11 detector trained on 640-resolution with 9-class annotation scheme (BLACK, BROKEN, BROWN, BigBroken, IMMATURE, INSECT, MOLD, PartlyBlack, LIGHTFM_HEAVYFM)
@@ -50,14 +57,23 @@ FRONTEND_FOLDER = os.path.abspath(os.path.join(BASE_DIR, "..", "frontend"))
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
-# Global Predictor Instance
+# Global Predictor & Feature Helpers
 hybrid_predictor = None
+gradcam_generator = None
+CORRECTIONS_FILE = os.path.join(BASE_DIR, "data", "corrections.json")
+correction_store = CorrectionStore(CORRECTIONS_FILE)
 
 def load_models():
-    global hybrid_predictor
+    global hybrid_predictor, gradcam_generator
     try:
         print(f"[INFO] Initializing HybridCoffeePredictor (YOLO11 + EfficientNet-B0)...")
         hybrid_predictor = HybridCoffeePredictor(yolo_path=YOLO_MODEL_PATH, effnet_path=EFFNET_MODEL_PATH)
+        gradcam_generator = EfficientNetGradCAM(
+            model=hybrid_predictor.effnet_model,
+            transform=hybrid_predictor.transform,
+            class_names=hybrid_predictor.class_names,
+            device=hybrid_predictor.device
+        )
     except Exception as e:
         print(f"[ERROR] Failed to initialize HybridCoffeePredictor: {e}")
 
@@ -173,6 +189,7 @@ def predict():
             'detections': detections,
             'annotated_image_url': f"/uploads/{annotated_filename}",
             'original_image_url': f"/uploads/{filename}",
+            'available_classes': list(hybrid_predictor.class_names),
             'pipeline_info': {
                 'stage1': 'YOLO11 Object Detector (Bean Bounding Boxes)',
                 'stage2': 'EfficientNet-B0 Classifier (Fine Defect Classification)',
@@ -186,6 +203,120 @@ def predict():
         import traceback
         traceback.print_exc()
         return jsonify({'error': f"Failed to process image: {str(e)}"}), 500
+
+
+def _resolve_upload_image_path(image_url):
+    """Safely resolves an uploaded image URL path inside UPLOAD_FOLDER."""
+    if not image_url or not isinstance(image_url, str):
+        return None
+    clean_url = image_url.split('?', 1)[0].strip()
+    filename = os.path.basename(clean_url)
+    if not filename:
+        return None
+    candidate = os.path.abspath(os.path.join(app.config['UPLOAD_FOLDER'], filename))
+    upload_root = os.path.abspath(app.config['UPLOAD_FOLDER'])
+    if os.path.commonpath([candidate, upload_root]) != upload_root:
+        return None
+    if not os.path.exists(candidate):
+        return None
+    return candidate
+
+
+@app.route('/api/classes', methods=['GET'])
+def get_classes():
+    classes = list(hybrid_predictor.class_names) if hybrid_predictor else list(DEFAULT_CLASSES)
+    return jsonify({'classes': classes})
+
+
+@app.route('/api/gradcam', methods=['POST'])
+def generate_bean_gradcam():
+    """
+    POST /api/gradcam
+    Generates an EfficientNet-B0 Grad-CAM heatmap overlaid on the detected bean crop.
+    """
+    global gradcam_generator
+    if hybrid_predictor is None:
+        return jsonify({'error': 'Model is not initialized'}), 500
+    if gradcam_generator is None:
+        gradcam_generator = EfficientNetGradCAM(
+            model=hybrid_predictor.effnet_model,
+            transform=hybrid_predictor.transform,
+            class_names=hybrid_predictor.class_names,
+            device=hybrid_predictor.device
+        )
+
+    payload = request.get_json(silent=True) or {}
+    image_path = _resolve_upload_image_path(payload.get('image_url'))
+    if not image_path:
+        return jsonify({'error': 'Original uploaded image not found'}), 404
+
+    bbox = payload.get('bbox')
+    if not isinstance(bbox, list) or len(bbox) != 4:
+        return jsonify({'error': 'Valid 4-element bbox [x1, y1, x2, y2] is required'}), 400
+
+    try:
+        img_bgr = cv2.imread(image_path)
+        if img_bgr is None:
+            return jsonify({'error': 'Could not read uploaded image'}), 400
+        img_h, img_w = img_bgr.shape[:2]
+        x1, y1, x2, y2 = [float(v) for v in bbox]
+        cx1 = max(0, int(x1))
+        cy1 = max(0, int(y1))
+        cx2 = min(img_w, int(x2))
+        cy2 = min(img_h, int(y2))
+        crop_bgr = img_bgr[cy1:cy2, cx1:cx2]
+        if crop_bgr.size == 0 or crop_bgr.shape[0] < 3 or crop_bgr.shape[1] < 3:
+            return jsonify({'error': 'Detected bounding box crop is too small for Grad-CAM'}), 400
+
+        target_class = payload.get('target_class')
+        result = gradcam_generator.generate(crop_bgr, target_class=target_class)
+        result['success'] = True
+        result['bean_id'] = payload.get('bean_id')
+        return jsonify(result)
+    except Exception as e:
+        print(f"[ERROR] Grad-CAM generation failed: {e}")
+        return jsonify({'error': f"Failed to generate Grad-CAM: {str(e)}"}), 500
+
+
+@app.route('/api/corrections', methods=['GET', 'POST'])
+def handle_corrections():
+    """
+    GET  /api/corrections -> Returns separate human correction history (newest first).
+    POST /api/corrections -> Saves a new manual class correction without altering original AI predictions.
+    """
+    if request.method == 'GET':
+        sample_name = request.args.get('sample_name')
+        image_url = request.args.get('image_url')
+        records = correction_store.list_corrections(sample_name=sample_name, image_url=image_url)
+        return jsonify({
+            'success': True,
+            'total': len(records),
+            'corrections': records
+        })
+
+    payload = request.get_json(silent=True) or {}
+    allowed_classes = list(hybrid_predictor.class_names) if hybrid_predictor else list(DEFAULT_CLASSES)
+
+    try:
+        record = correction_store.add_correction(
+            original_predicted_class=payload.get('original_predicted_class'),
+            corrected_class=payload.get('corrected_class'),
+            confidence_score=payload.get('confidence_score', 0.0),
+            allowed_classes=allowed_classes,
+            sample_name=payload.get('sample_name', 'Unknown'),
+            image_url=payload.get('image_url', ''),
+            bean_id=payload.get('bean_id'),
+            bbox=payload.get('bbox'),
+            yolo_confidence=payload.get('yolo_confidence'),
+            is_uncertain=payload.get('is_uncertain', False),
+            notes=payload.get('notes', '')
+        )
+        return jsonify({'success': True, 'correction': record}), 201
+    except ValueError as ve:
+        return jsonify({'error': str(ve)}), 400
+    except Exception as e:
+        print(f"[ERROR] Failed to save correction: {e}")
+        return jsonify({'error': f"Failed to save correction: {str(e)}"}), 500
 
 # ==============================================================================
 # Static File Routes for Uploads & Frontend

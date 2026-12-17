@@ -144,6 +144,42 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Human Correction History (Maintained Separately from Original AI Predictions) -->
+                <div class="section-block correction-history-block" id="correctionHistorySection">
+                    <div class="section-header-flex">
+                        <h3><i class="fa-solid fa-clock-rotate-left"></i> Human Correction History</h3>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btnExportHistoryCsv" title="Export saved manual corrections to CSV">
+                            <i class="fa-solid fa-file-csv"></i> Export History CSV
+                        </button>
+                    </div>
+                    <p class="correction-disclaimer">
+                        <i class="fa-solid fa-circle-info"></i>
+                        Maintained separately from original AI predictions. User corrections are unverified feedback and are not treated as ground truth without expert validation.
+                    </p>
+                    <div class="table-wrapper">
+                        <table class="detections-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Sample</th>
+                                    <th>Bean #</th>
+                                    <th>Original AI Class</th>
+                                    <th>Corrected Class</th>
+                                    <th>Confidence</th>
+                                    <th>Review Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="correctionHistoryTableBody">
+                                <tr>
+                                    <td colspan="7" style="text-align:center; color: var(--text-muted); padding: 1rem;">
+                                        No manual corrections recorded yet.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
 
             <!-- Results Panel (Right Column) -->
@@ -231,6 +267,50 @@
                         </div>
                     </div>
 
+                    <!-- Batch Inspection Analytics Dashboard -->
+                    <div class="section-block" id="batchAnalyticsSection">
+                        <div class="section-header-flex">
+                            <h3><i class="fa-solid fa-chart-pie"></i> Batch Inspection Analytics</h3>
+                            <small class="text-muted" style="font-size: 0.75rem;">Computed from hybrid pipeline predictions</small>
+                        </div>
+                        <div class="batch-stats-grid" id="batchStatsGrid">
+                            <div class="batch-stat-card">
+                                <span class="batch-stat-label">Detected Beans</span>
+                                <span class="batch-stat-value" id="batchDetectedCount">0</span>
+                            </div>
+                            <div class="batch-stat-card">
+                                <span class="batch-stat-label">Classified Beans</span>
+                                <span class="batch-stat-value" id="batchClassifiedCount">0</span>
+                            </div>
+                            <div class="batch-stat-card">
+                                <span class="batch-stat-label">Defective Beans</span>
+                                <span class="batch-stat-value" id="batchDefectiveCount">0</span>
+                            </div>
+                            <div class="batch-stat-card">
+                                <span class="batch-stat-label">Non-Defective</span>
+                                <span class="batch-stat-value batch-stat-muted" id="batchNonDefectiveCount" title="All 9 model classes are defect categories">N/A</span>
+                            </div>
+                            <div class="batch-stat-card">
+                                <span class="batch-stat-label">Defect Percentage</span>
+                                <span class="batch-stat-value batch-stat-gold" id="batchDefectPct">0.0%</span>
+                            </div>
+                            <div class="batch-stat-card">
+                                <span class="batch-stat-label">Most Common Defect</span>
+                                <span class="batch-stat-value batch-stat-gold" id="batchTopDefect">None</span>
+                            </div>
+                        </div>
+
+                        <div class="batch-summary-card" id="batchQualitySummary">
+                            <div class="batch-summary-header">
+                                <i class="fa-solid fa-clipboard-list"></i>
+                                <span>Batch Quality Summary</span>
+                            </div>
+                            <div class="batch-summary-body" id="batchSummaryText">
+                                Upload and analyze an image to view batch statistics.
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Defect Distribution Chart & Summary Section -->
                     <div class="section-block">
                         <div class="section-header-flex">
@@ -242,6 +322,44 @@
                         </div>
                         <div class="class-summary-tags" id="classSummaryTags">
                             <!-- Class badges rendered dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Explainable AI: Grad-CAM Section -->
+                    <div class="section-block" id="gradcamSection">
+                        <div class="section-header-flex">
+                            <h3><i class="fa-solid fa-fire"></i> Explainable AI: Grad-CAM Visualization</h3>
+                            <div class="gradcam-controls">
+                                <label for="gradcamBeanSelect" class="gradcam-select-label">Inspect Bean:</label>
+                                <select id="gradcamBeanSelect" class="gradcam-select"></select>
+                            </div>
+                        </div>
+                        <div class="gradcam-card">
+                            <div class="gradcam-meta-bar">
+                                <span class="gradcam-meta-item"><strong>Predicted Class:</strong> <span id="gradcamPredClass" class="class-badge">--</span></span>
+                                <span class="gradcam-meta-item"><strong>Confidence:</strong> <span id="gradcamConfScore">--</span></span>
+                                <span class="gradcam-meta-item"><strong>Target Layer:</strong> <code id="gradcamTargetLayer">features[-1]</code></span>
+                                <span class="gradcam-status-text" id="gradcamStatusText">Select a detected bean to inspect.</span>
+                            </div>
+                            <div class="gradcam-grid">
+                                <div class="gradcam-img-box">
+                                    <span class="gradcam-img-label">Original Detected Bean Crop</span>
+                                    <div class="gradcam-img-frame">
+                                        <img id="gradcamCropImg" src="" alt="Original detected bean crop">
+                                    </div>
+                                </div>
+                                <div class="gradcam-img-box">
+                                    <span class="gradcam-img-label">Grad-CAM Heatmap Overlay</span>
+                                    <div class="gradcam-img-frame">
+                                        <img id="gradcamOverlayImg" src="" alt="Grad-CAM heatmap overlay">
+                                    </div>
+                                    <div class="gradcam-legend">
+                                        <span>Low Influence</span>
+                                        <div class="gradcam-legend-bar"></div>
+                                        <span>High Influence</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -293,6 +411,7 @@
                                         <th>YOLO Conf (Stage 1)</th>
                                         <th>Status</th>
                                         <th>Bounding Box</th>
+                                        <th>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="detectionsTableBody">
@@ -302,6 +421,42 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Human Correction History (Maintained Separately from Original AI Predictions) -->
+                <div class="section-block correction-history-block" id="correctionHistorySection">
+                    <div class="section-header-flex">
+                        <h3><i class="fa-solid fa-clock-rotate-left"></i> Human Correction History</h3>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btnExportHistoryCsv" title="Export saved manual corrections to CSV">
+                            <i class="fa-solid fa-file-csv"></i> Export History CSV
+                        </button>
+                    </div>
+                    <p class="correction-disclaimer">
+                        <i class="fa-solid fa-circle-info"></i>
+                        Maintained separately from original AI predictions. User corrections are unverified feedback and are not treated as ground truth without expert validation.
+                    </p>
+                    <div class="table-wrapper">
+                        <table class="detections-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>Sample</th>
+                                    <th>Bean #</th>
+                                    <th>Original AI Class</th>
+                                    <th>Corrected Class</th>
+                                    <th>Confidence</th>
+                                    <th>Review Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="correctionHistoryTableBody">
+                                <tr>
+                                    <td colspan="7" style="text-align:center; color: var(--text-muted); padding: 1rem;">
+                                        No manual corrections recorded yet.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
         </main>
 
@@ -309,6 +464,55 @@
         <footer class="footer">
             <p>Coffee Bean Defect Detection System &bull; Powered by YOLO11 + EfficientNet-B0 Hybrid Model & Flask &bull; Modular Pipeline Architecture</p>
         </footer>
+    </div>
+
+    <!-- Manual Correction Modal -->
+    <div class="modal-backdrop hidden" id="correctionModal" role="dialog" aria-modal="true" aria-labelledby="correctionModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="correctionModalTitle"><i class="fa-solid fa-pen-to-square"></i> Manual Defect Correction</h3>
+                <button type="button" class="btn-modal-close" id="btnCloseCorrectionModal" title="Close">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="correction-summary-grid">
+                    <div class="correction-summary-item">
+                        <span class="summary-lbl">Bean ID</span>
+                        <strong id="corrBeanId">--</strong>
+                    </div>
+                    <div class="correction-summary-item">
+                        <span class="summary-lbl">Original AI Prediction</span>
+                        <strong id="corrOriginalClass" class="class-badge">--</strong>
+                    </div>
+                    <div class="correction-summary-item">
+                        <span class="summary-lbl">Classifier Confidence</span>
+                        <strong id="corrConfidence">--</strong>
+                    </div>
+                </div>
+
+                <div class="modal-field">
+                    <label for="correctionClassSelect">Select Correct Defect Class (9 Classes)</label>
+                    <select id="correctionClassSelect" class="modal-input"></select>
+                </div>
+
+                <div class="modal-field">
+                    <label for="correctionNoteInput">Reviewer Note (Optional)</label>
+                    <input type="text" id="correctionNoteInput" class="modal-input" maxlength="200" placeholder="Optional observation for expert validation...">
+                </div>
+
+                <p class="correction-disclaimer">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    Saved separately from original AI predictions. User corrections require expert validation before being treated as verified ground truth.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnCancelCorrection">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveCorrection">
+                    <i class="fa-solid fa-floppy-disk"></i> Save Correction
+                </button>
+            </div>
+        </div>
     </div>
 
     <script src="script.js"></script>

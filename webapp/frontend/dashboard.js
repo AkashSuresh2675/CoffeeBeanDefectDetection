@@ -45,6 +45,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let currentDetections = data.detections || [];
     let chartInstance = null;
+    let imageCorrections = [];
+
+    if (data.original_image_url) {
+        fetch(`/api/corrections?image_url=${encodeURIComponent(data.original_image_url)}`)
+            .then(r => (r.ok ? r.json() : null))
+            .then(res => {
+                if (res && Array.isArray(res.corrections)) {
+                    imageCorrections = res.corrections;
+                }
+            })
+            .catch(() => {});
+    }
 
     // 1. Metric Cards
     const totalCount = data.total_detections || currentDetections.length;
@@ -79,6 +91,57 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 5. Render Confidence Summary Metrics
     renderConfidenceSummary(currentDetections);
+
+    // 6. Export CSV Button
+    const btnExportCsv = document.getElementById('btnExportCsv');
+    if (btnExportCsv) {
+        btnExportCsv.addEventListener('click', () => {
+            if (!currentDetections || currentDetections.length === 0) {
+                alert('No detections available to export.');
+                return;
+            }
+
+            const headers = [
+                'Detection ID',
+                'Predicted Class',
+                'Classifier Confidence',
+                'YOLO Confidence',
+                'Status',
+                'x1', 'y1', 'x2', 'y2',
+                'Review Status',
+                'Corrected Class',
+                'Correction Timestamp'
+            ];
+
+            const csvCell = val => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+            const rows = currentDetections.map(d => {
+                const id = d.id;
+                const pClass = csvCell(d.class || '');
+                const effConf = d.effnet_confidence !== undefined ? Number(d.effnet_confidence).toFixed(4) : Number(d.confidence || 0).toFixed(4);
+                const yoloConf = d.yolo_confidence !== undefined ? Number(d.yolo_confidence).toFixed(4) : '';
+                const status = d.is_uncertain ? 'Uncertain' : 'Confirmed';
+                const bbox = d.bbox || [0, 0, 0, 0];
+                const corr = imageCorrections.find(c => Number(c.bean_id) === Number(id)) || null;
+                const revStatus = csvCell(corr ? corr.review_status : 'Unreviewed');
+                const corrClass = csvCell(corr ? corr.corrected_class : '');
+                const corrTime = csvCell(corr ? corr.timestamp : '');
+                return [id, pClass, effConf, yoloConf, status, bbox[0] ?? '', bbox[1] ?? '', bbox[2] ?? '', bbox[3] ?? '', revStatus, corrClass, corrTime].join(',');
+            });
+
+            const csvContent = [headers.join(','), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const blobUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', blobUrl);
+            const cleanName = sampleName.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+            link.setAttribute('download', `coffee_defect_analysis_${cleanName}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(blobUrl);
+        });
+    }
 
     function renderSummaryChart(detections) {
         const chartCanvas = document.getElementById('defectSummaryChart');
@@ -115,16 +178,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     {
                         label: 'Confirmed',
                         data: confirmedData.length > 0 ? confirmedData : [0],
-                        backgroundColor: '#70C49A',
-                        borderColor: 'rgba(112, 196, 154, 0.8)',
+                        backgroundColor: '#E7BD35',
+                        borderColor: '#E7BD35',
                         borderWidth: 1,
                         borderRadius: 4
                     },
                     {
                         label: 'Uncertain',
                         data: uncertainData.length > 0 ? uncertainData : [0],
-                        backgroundColor: '#E6A04B',
-                        borderColor: 'rgba(230, 160, 75, 0.8)',
+                        backgroundColor: '#A8B0BC',
+                        borderColor: '#A8B0BC',
                         borderWidth: 1,
                         borderRadius: 4
                     }
